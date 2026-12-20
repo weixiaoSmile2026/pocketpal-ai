@@ -36,22 +36,26 @@ jobs:
           cd ios
           bundle exec pod install
 
-      - name: Build unsigned app
+      - name: Build unsigned archive
+        env:
+          SDKROOT: iphoneos
+          PLATFORM_NAME: iphoneos
         run: |
-          xcodebuild -workspace ios/PocketPal.xcworkspace \
+          xcodebuild archive \
+            -workspace ios/PocketPal.xcworkspace \
             -scheme PocketPal \
             -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/PocketPal.xcarchive \
+            IPHONEOS_DEPLOYMENT_TARGET=15.1 \
             CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Package IPA
         run: |
           mkdir -p Payload
-          APP_PATH=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -n 1)
-          cp -r "$APP_PATH" Payload/
+          cp -r build/PocketPal.xcarchive/Products/Applications/PocketPal.app Payload/
           zip -r PocketPal-unsigned.ipa Payload
 
       - name: Upload IPA Artifact
@@ -59,4 +63,3 @@ jobs:
         with:
           name: PocketPal-unsigned-ipa
           path: PocketPal-unsigned.ipa
-
