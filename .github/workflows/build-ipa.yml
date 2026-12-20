@@ -4,42 +4,74 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: macos-15
+  build_ios:
+    runs-on: macos-26
+    env:
+      NODE_OPTIONS: '--max-old-space-size=8192'
+      PLUS_STORE_GATE: 'false'
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Setup Node.js
+      - name: Setup Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+
+      - name: Ensure Metal toolchain
+        run: |
+          xcrun -sdk iphoneos metal -v || xcodebuild -downloadComponent MetalToolchain
+          xcrun -sdk iphonesimulator metal -v
+
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.21.0'
           cache: 'yarn'
 
-      - name: Setup Ruby
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Restore enriched-markdown native assets
+        run: INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
+
+      - name: Set up Ruby and Bundler
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.2.3'
           bundler-cache: true
 
-      - name: Install JS dependencies
-        run: yarn install --frozen-lockfile
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        run: bundle exec pod install
 
-      - name: Prepare env and xcconfig
+      - name: Create Env.xcconfig
         run: |
-          if [ -f .env.example ]; then cp .env.example .env; else touch .env; fi
           mkdir -p ios/Config
-          touch ios/Config/Env.xcconfig
+          cat > ios/Config/Env.xcconfig << 'EOL'
+          GOOGLE_WEB_CLIENT_ID = dummy_web_client_id
+          REVERSED_GOOGLE_IOS_CLIENT_ID = com.googleusercontent.apps.dummy
+          EOL
 
-      - name: Install CocoaPods
+      - name: Create .env file
         run: |
-          cd ios
-          bundle exec pod install
+          cat > .env << 'EOL'
+          FIREBASE_FUNCTIONS_URL=https://example.com
+          SUPABASE_URL=https://supabase.co
+          SUPABASE_ANON_KEY=dummy_anon_key
+          PALSHUB_API_BASE_URL=https://example.com
+          APP_URL=pocketpal://app
+          ENABLE_PALSHUB_INTEGRATION=false
+          ENABLE_AUTHENTICATION=false
+          ENABLE_OFFLINE_MODE=true
+          GOOGLE_IOS_CLIENT_ID=dummy_ios_client_id
+          GOOGLE_WEB_CLIENT_ID=dummy_web_client_id
+          EOL
 
-      - name: Build unsigned archive
-        env:
-          SDKROOT: iphoneos
-          PLATFORM_NAME: iphoneos
+      - name: Build unsigned iOS archive
         run: |
           xcodebuild archive \
             -workspace ios/PocketPal.xcworkspace \
@@ -47,7 +79,6 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath build/PocketPal.xcarchive \
-            IPHONEOS_DEPLOYMENT_TARGET=15.1 \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
