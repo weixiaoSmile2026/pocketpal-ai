@@ -25,6 +25,12 @@ jobs:
       - name: Install JS dependencies
         run: yarn install --frozen-lockfile
 
+      - name: Prepare env and xcconfig
+        run: |
+          if [ -f .env.example ]; then cp .env.example .env; else touch .env; fi
+          mkdir -p ios/Config
+          touch ios/Config/Env.xcconfig
+
       - name: Install CocoaPods
         run: |
           cd ios
@@ -37,12 +43,15 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO
 
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/PocketPal.app Payload/
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -n 1)
+          cp -r "$APP_PATH" Payload/
           zip -r PocketPal-unsigned.ipa Payload
 
       - name: Upload IPA Artifact
@@ -50,3 +59,4 @@ jobs:
         with:
           name: PocketPal-unsigned-ipa
           path: PocketPal-unsigned.ipa
+
