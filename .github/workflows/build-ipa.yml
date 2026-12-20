@@ -44,16 +44,58 @@ jobs:
           ruby-version: '3.2.3'
           bundler-cache: true
 
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ios-ccache
+
       - name: Install CocoaPods dependencies
         working-directory: ios
         run: bundle exec pod install
 
-      - name: Create Env.xcconfig
+      - name: Create Env.xcconfig and dummy GoogleService-Info.plist
         run: |
           mkdir -p ios/Config
           cat > ios/Config/Env.xcconfig << 'EOL'
           GOOGLE_WEB_CLIENT_ID = dummy_web_client_id
           REVERSED_GOOGLE_IOS_CLIENT_ID = com.googleusercontent.apps.dummy
+          EOL
+
+          cat > ios/GoogleService-Info.plist << 'EOL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+          <plist version="1.0">
+          <dict>
+            <key>CLIENT_ID</key>
+            <string>dummy_client_id</string>
+            <key>REVERSED_CLIENT_ID</key>
+            <string>com.googleusercontent.apps.dummy</string>
+            <key>API_KEY</key>
+            <string>AIzaSyDummyKeyForOfflineBuild123456789</string>
+            <key>GCM_SENDER_ID</key>
+            <string>123456789012</string>
+            <key>PLIST_VERSION</key>
+            <string>1</string>
+            <key>BUNDLE_ID</key>
+            <string>com.pocketpal</string>
+            <key>PROJECT_ID</key>
+            <string>pocketpal-offline</string>
+            <key>STORAGE_BUCKET</key>
+            <string>https://appspot.com</string>
+            <key>IS_ADS_ENABLED</key>
+            <false/>
+            <key>IS_ANALYTICS_ENABLED</key>
+            <false/>
+            <key>IS_APPINVITE_ENABLED</key>
+            <false/>
+            <key>IS_GCM_ENABLED</key>
+            <false/>
+            <key>IS_SIGNIN_ENABLED</key>
+            <false/>
+            <key>GOOGLE_APP_ID</key>
+            <string>1:123456789012:ios:1234567890abcdef</string>
+          </dict>
+          </plist>
           EOL
 
       - name: Create .env file
@@ -72,6 +114,9 @@ jobs:
           EOL
 
       - name: Build unsigned iOS archive
+        env:
+          CC: clang
+          CXX: clang++
         run: |
           xcodebuild archive \
             -workspace ios/PocketPal.xcworkspace \
